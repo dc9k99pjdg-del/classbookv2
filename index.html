@@ -172,6 +172,10 @@ textarea.out{width:100%;min-height:160px;border:1.5px solid var(--line);border-r
 .tag.in{background:var(--ok-soft);color:var(--ok)} .tag.out{background:var(--bad-soft);color:var(--bad)} .tag.move{background:var(--act-soft);color:var(--act)} .tag.no{background:var(--warn-soft);color:var(--warn)} .tag.new{background:var(--indigo-soft);color:var(--indigo)}
 .note{background:var(--warn-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
 .st.out{opacity:.55}
+.dforms{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.dform{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.dfn{min-width:0;font-size:15px}.dfn small{margin-left:8px;color:var(--bad);font-weight:700}
+.dform .stamp{width:40px;height:40px;font-size:17px}
 .bk{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
@@ -445,7 +449,13 @@ function studentStats(r,st,ctx){
 const roomCtx=r=>({last:lastRecorded(r.id)});
 
 /* ---------------- render ---------------- */
+let lastViewKey=null;
 function render(){
+  const vk=()=>[S.bid,S.ui.tab,S.ui.room,S.ui.k,S.ui.item,S.ui.scope,S.ui.filter].join("|"),same=vk()===lastViewKey,y=window.scrollY,sx=[...document.querySelectorAll("#view .strip,#view .items,#rooms")].map(e=>e.scrollLeft);
+  renderView();lastViewKey=vk();
+  if(same){const keep=()=>{if(Math.abs(window.scrollY-y)>1) window.scrollTo(0,y);document.querySelectorAll("#view .strip,#view .items,#rooms").forEach((e,i)=>{if(sx[i]!=null) e.scrollLeft=sx[i]})};keep();requestAnimationFrame(keep)}
+}
+function renderView(){
   const c=S.config,has=!!S.bid;
   $("#brandTitle").textContent=has?`${c.subject||"(ยังไม่ตั้งชื่อวิชา)"} ${c.code}`:"สมุดประจำวิชา";
   $("#brandSub").textContent=has?`ม.${c.level} ภาคเรียนที่ ${c.term}`:"ยังไม่มีสมุด";
@@ -654,11 +664,11 @@ function studentDlg(rid,sid){
   openDlg(`<header><div><h3>${esc(st.name)}</h3><div class="muted">${esc(r.name)} เลขที่ ${st.no} เลขประจำตัว ${esc(st.sid)}${st.st==="out"?"  (ย้ายออกแล้ว)":""}</div></div><button class="btn small" data-close>ปิด</button></header>
    <div class="reasons" style="margin-bottom:10px"><span class="pill ${s.status==="ต้องช่วยเหลือ"?"bad":s.status==="เฝ้าระวัง"?"warn":"ok"}">${s.status}</span>${s.reasons.map(x=>`<span class="pill ${x[0]}">${esc(x[1])}</span>`).join("")}</div>
    <div class="group-label">เวลาเรียน ${s.T} คาบที่นับ  มา ${s.cnt["ม"]} สาย ${s.cnt["ส"]} กิจกรรม ${s.cnt["ก"]} ลา ${s.cnt["ล"]+s.cnt["ป"]} ขาด ${s.cnt["ข"]}  ขาดได้อีก ${s.remain} คาบ</div><div class="dots">${dots}</div>
-   ${forms().length?`<div class="group-label">ใบงานระหว่างทาง</div><div class="reasons">${forms().map(fm=>{const v=f[fm.id];const c=v==="✓"?"ok":v==="ล"?"warn":v==="x"||(!v&&sc.due[fm.id])?"bad":"neu";return `<span class="pill ${c}">${esc(fm.name.length>12?fm.name.slice(0,12)+"…":fm.name)}</span>`}).join("")}</div>`:""}
-   <div class="group-label">คะแนนเก็บและสอบ</div>
-   <div class="tw"><table><tr><th>รายการ</th><th>ได้</th><th>เต็ม</th></tr>${items().map(m=>`<tr><td>${esc(m.name)}</td><td class="n">${blank(sv[m.id])?"–":sv[m.id]}</td><td class="n">${m.max}</td></tr>`).join("")}
-   <tr><td><b>ก่อนกลางภาค / กลางภาค / หลังกลางภาค / ปลายภาค</b></td><td class="n" colspan="2">${s.tot.um01} / ${s.tot.mid} / ${s.tot.um02} / ${s.tot.fin}</td></tr>
-   <tr><td><b>รวม ${s.result?`ผลการเรียน ${s.result}`:""}</b></td><td class="n" colspan="2"><b>${s.tot.all}</b> / ${s.fullMax}</td></tr></table></div>
+   ${forms().length?`<div class="group-label">ใบงานระหว่างทาง <span class="muted" style="font-weight:400;font-size:14px">แตะ ✓ ส่ง / ล ส่งช้า / x ไม่ส่ง แตะซ้ำเพื่อยกเลิก</span></div><div class="dforms">${forms().map(fm=>{const v=f[fm.id]||"";return `<div class="dform"><span class="dfn">${esc(fm.name)}<small class="dfmiss" ${!v&&sc.due[fm.id]?"":"hidden"}>ค้าง</small></span><span class="stamps">${["✓","ล","x"].map(cd=>`<button class="stamp c-${cd}" data-dfmark="${rid}|${esc(sid)}|${fm.id}|${cd}" aria-pressed="${v===cd}" aria-label="${esc(fm.name)} ${cd==="✓"?"ส่ง":cd==="ล"?"ส่งช้า":"ไม่ส่ง"}">${cd}</button>`).join("")}</span></div>`}).join("")}</div>`:""}
+   <div class="group-label">คะแนนเก็บและสอบ <span class="muted" style="font-weight:400;font-size:14px">พิมพ์คะแนนในช่อง “ได้” บันทึกทันที</span></div>
+   <div class="tw"><table><tr><th>รายการ</th><th>ได้</th><th>เต็ม</th></tr>${items().map(m=>`<tr><td>${esc(m.name)}</td><td class="n"><input class="num dnum ${sc.due[m.id]&&blank(sv[m.id])?"missing":""}" style="width:76px;height:42px;font-size:18px" type="number" inputmode="decimal" min="0" max="${m.max}" step="0.5" value="${blank(sv[m.id])?"":sv[m.id]}" data-dscore="${rid}|${esc(sid)}|${m.id}" aria-label="คะแนน ${esc(m.name)}"></td><td class="n">${m.max}</td></tr>`).join("")}
+   <tr><td><b>ก่อนกลางภาค / กลางภาค / หลังกลางภาค / ปลายภาค</b></td><td class="n" colspan="2" id="dTotSlots">${s.tot.um01} / ${s.tot.mid} / ${s.tot.um02} / ${s.tot.fin}</td></tr>
+   <tr><td><b id="dTotLabel">รวม ${s.result?`ผลการเรียน ${s.result}`:""}</b></td><td class="n" colspan="2" id="dTotAll"><b>${s.tot.all}</b> / ${s.fullMax}</td></tr></table></div>
    ${s.inds.length?`<div class="group-label">ผลตัวชี้วัด</div><div class="reasons">${s.inds.map(([n,res])=>`<span class="pill ${res==="ผ่าน"?"ok":res?"bad":"neu"}">${esc(n)} ${res||"ยังไม่ครบ"}</span>`).join("")}</div>`:""}
    <div class="group-label">คุณลักษณะอันพึงประสงค์ ${s.qL==null?"(ยังไม่ครบ)":`สรุป ${LEVEL_NAME[s.qL]}`}</div><div class="reasons">${ATTR.map((x,i)=>`<span class="pill neu">${i+1}. ${esc(x)} ${blank(q[i])?"–":q[i]}</span>`).join("")}</div>
    <div class="group-label">อ่าน คิดวิเคราะห์ และเขียน ${s.lL==null?"(ยังไม่ครบ)":`สรุป ${LEVEL_NAME[s.lL]}`}</div><div class="reasons">${S.config.litNames.map((x,i)=>`<span class="pill neu">${esc(x)} ${blank(l[i])?"–":l[i]}</span>`).join("")}</div>
@@ -1080,6 +1090,8 @@ document.addEventListener("click",e=>{Promise.resolve().then(()=>onClick(e)).cat
 async function onClick(e){
   const t=e.target.closest("button,[data-stu],.who");if(!t) return;
   const d=t.dataset;
+  if(d.dfmark){const [rid,sid,fid,cd]=d.dfmark.split("|"),sc=S.sc[rid];if(!sc) return;const o=sc.f[sid]=sc.f[sid]||{};if(o[fid]===cd) delete o[fid];else o[fid]=cd;persist("sc_"+rid);dlgDirty=true;
+    const row=t.closest(".dform");row.querySelectorAll("[data-dfmark]").forEach(b=>b.setAttribute("aria-pressed",String(o[fid]===b.dataset.dfmark.split("|")[3])));const ms=row.querySelector(".dfmiss");if(ms) ms.hidden=!(!o[fid]&&sc.due[fid]);return}
   if(d.cfm!=null){$("#cfm").close();const r=cfmResolve;cfmResolve=null;if(r) r(d.cfm==="1");return}
   if(S.ui.room){const rr=room();if(rr) ensureRoom(rr)}
   if(d.books!=null&&t.matches("[data-books]")){booksDlg();return}
@@ -1138,6 +1150,13 @@ document.addEventListener("change",async e=>{
   const t=e.target,d=t.dataset;
   try{
   if(d.due){const sc=S.sc[room().id];sc.due[d.due]=t.checked;persist("sc_"+room().id);render();return}
+  if(d.dscore){const [rid,sid,id]=d.dscore.split("|"),r=S.rooms.find(x=>x.id===rid),sc=S.sc[rid],m=items().find(x=>x.id===id);if(!r||!sc||!m) return;const mx=Number(m.max);let v=t.value===""?null:Number(t.value);
+    const o=sc.s[sid]=sc.s[sid]||{};
+    if(v!=null&&(isNaN(v)||v<0||v>mx)){toast(`คะแนนต้องอยู่ระหว่าง 0–${mx}`);t.value=blank(o[id])?"":o[id];return}
+    if(v==null) delete o[id];else o[id]=v;persist("sc_"+rid);dlgDirty=true;t.classList.toggle("missing",!!sc.due[id]&&v==null);
+    const st=r.students.find(x=>x.sid===sid),ss=st&&studentStats(r,st,roomCtx(r));
+    if(ss){$("#dTotSlots").textContent=`${ss.tot.um01} / ${ss.tot.mid} / ${ss.tot.um02} / ${ss.tot.fin}`;$("#dTotAll").innerHTML=`<b>${ss.tot.all}</b> / ${ss.fullMax}`;$("#dTotLabel").textContent=`รวม ${ss.result?`ผลการเรียน ${ss.result}`:""}`}
+    return}
   if(d.score){const r=room(),sc=S.sc[r.id],id=S.ui.item.split(":")[1],m=items().find(x=>x.id===id),mx=Number(m.max);let v=t.value===""?null:Number(t.value);
     const o=sc.s[d.score]=sc.s[d.score]||{};
     if(v!=null&&(isNaN(v)||v<0||v>mx)){toast(`คะแนนต้องอยู่ระหว่าง 0–${mx}`);t.value=blank(o[id])?"":o[id];return}
@@ -1186,6 +1205,9 @@ document.addEventListener("submit",e=>{
   const i=S.logs.findIndex(x=>x.id===id);if(i>=0) S.logs[i]=rec;else S.logs.push(rec);
   persist("logs");closeDlg();render();toast("บันทึกแล้ว");
 });
+let dlgDirty=false;
+$("#dlg").addEventListener("close",()=>{if(dlgDirty){dlgDirty=false;render()}});
+$("#dlg").addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||!t.matches||!t.matches("input.dnum")) return;e.preventDefault();t.dispatchEvent(new Event("change",{bubbles:true}));const all=[...$("#dlg").querySelectorAll("input.dnum")],nx=all[all.indexOf(t)+1];if(nx){nx.focus();nx.select()}else t.blur()});
 $("#cfm").addEventListener("cancel",()=>{const r=cfmResolve;cfmResolve=null;if(r) r(false)});
 boot();
 </script>
